@@ -4,6 +4,7 @@ import { HttpError } from "./common/http-error.js";
 import { applicationRouter } from "./modules/applications/application.routes.js";
 import { authRouter } from "./modules/auth/auth.routes.js";
 import { candidateRouter } from "./modules/candidates/candidate.routes.js";
+import { documentRouter } from "./modules/documents/document.routes.js";
 import { jobRouter } from "./modules/jobs/job.routes.js";
 
 export const app = express();
@@ -13,6 +14,7 @@ app.use("/api/auth", authRouter);
 app.use("/api/jobs", jobRouter);
 app.use("/api/candidates", candidateRouter);
 app.use("/api/applications", applicationRouter);
+app.use("/api/documents", documentRouter);
 app.use((_req, _res, next) => {
   next(new HttpError(404, "NOT_FOUND", "Route not found"));
 });
