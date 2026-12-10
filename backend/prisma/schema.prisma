@@ -1,0 +1,175 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+enum UserRole {
+  ADMIN
+  RECRUITER
+  VIEWER
+}
+
+enum JobStatus {
+  DRAFT
+  OPEN
+  ON_HOLD
+  CLOSED
+}
+
+enum HiringStage {
+  APPLIED
+  SCREENING
+  INTERVIEW
+  OFFER
+  HIRED
+  REJECTED
+  WITHDRAWN
+}
+
+enum DocumentStatus {
+  UPLOADING
+  PROCESSING
+  READY
+  FAILED
+}
+
+model User {
+  id           String                 @id @default(cuid())
+  name         String
+  email        String                 @unique
+  passwordHash String
+  role         UserRole               @default(RECRUITER)
+  createdAt    DateTime               @default(now())
+
+  documents        Document[]
+  stageChanges     ApplicationStageHistory[]
+  auditLogs        AuditLog[]
+
+  @@index([role])
+}
+
+model Job {
+  id          String   @id @default(cuid())
+  title       String
+  department  String
+  location    String?
+  description String?
+  status      JobStatus @default(DRAFT)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  applications Application[]
+
+  @@index([status])
+  @@index([department])
+  @@index([status, createdAt])
+}
+
+model Candidate {
+  id               String    @id @default(cuid())
+  name             String
+  email            String    @unique
+  phone            String?
+  skills           Json?
+  experience       Float?
+  currentCompany   String?
+  noticePeriodDays Int?
+  availabilityDate DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  applications Application[]
+
+  @@index([name])
+  @@index([phone])
+  @@index([currentCompany])
+  @@index([noticePeriodDays])
+}
+
+model Application {
+  id           String      @id @default(cuid())
+  candidateId  String
+  jobId        String
+  currentStage HiringStage @default(APPLIED)
+  appliedAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  candidate   Candidate                 @relation(fields: [candidateId], references: [id], onDelete: Restrict)
+  job         Job                       @relation(fields: [jobId], references: [id], onDelete: Restrict)
+  stageHistory ApplicationStageHistory[]
+
+  @@unique([candidateId, jobId])
+  @@index([jobId, currentStage])
+  @@index([candidateId, currentStage])
+  @@index([jobId, appliedAt])
+  @@index([candidateId, appliedAt])
+  @@index([currentStage, appliedAt])
+}
+
+model ApplicationStageHistory {
+  id            String      @id @default(cuid())
+  applicationId String
+  previousStage HiringStage?
+  newStage      HiringStage
+  changedById   String
+  note          String?
+  createdAt     DateTime    @default(now())
+
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  changedBy   User        @relation(fields: [changedById], references: [id], onDelete: Restrict)
+
+  @@index([applicationId, createdAt])
+  @@index([changedById, createdAt])
+  @@index([newStage, createdAt])
+}
+
+model Document {
+  id           String         @id @default(cuid())
+  filename     String
+  originalName String
+  mimeType     String
+  status       DocumentStatus @default(UPLOADING)
+  uploadedById String
+  createdAt    DateTime       @default(now())
+
+  uploadedBy User            @relation(fields: [uploadedById], references: [id], onDelete: Restrict)
+  chunks     DocumentChunk[]
+
+  @@index([uploadedById, createdAt])
+  @@index([status, createdAt])
+}
+
+model DocumentChunk {
+  id         String   @id @default(cuid())
+  documentId String
+  content    String
+  chunkIndex Int
+  pageNumber Int?
+  embedding  Json?
+  createdAt  DateTime @default(now())
+
+  document Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@unique([documentId, chunkIndex])
+  @@index([documentId, pageNumber])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  userId     String
+  action     String
+  entityType String
+  entityId   String
+  details    Json?
+  createdAt  DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([userId, createdAt])
+  @@index([entityType, entityId])
+  @@index([action, createdAt])
+  @@index([entityType, createdAt])
+}
