@@ -1,0 +1,17 @@
+import express from "express";
+import { errorHandler } from "./common/error-handler.js";
+import { HttpError } from "./common/http-error.js";
+import { applicationRouter } from "./modules/applications/application.routes.js";
+import { candidateRouter } from "./modules/candidates/candidate.routes.js";
+import { jobRouter } from "./modules/jobs/job.routes.js";
+
+export const app = express();
+
+app.use(express.json({ limit: "1mb" }));
+app.use("/api/jobs", jobRouter);
+app.use("/api/candidates", candidateRouter);
+app.use("/api/applications", applicationRouter);
+app.use((_req, _res, next) => {
+  next(new HttpError(404, "NOT_FOUND", "Route not found"));
+});
+app.use(errorHandler);
