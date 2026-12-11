@@ -1,4 +1,5 @@
 import {
+  Bot,
   BriefcaseBusiness,
   ChevronDown,
   FileUp,
@@ -19,6 +20,7 @@ const navigation = [
   { to: '/candidates', label: 'Candidates', icon: Users, end: true },
   { to: '/applications', label: 'Applications', icon: Workflow, end: true },
   { to: '/candidates/import', label: 'CSV import', icon: FileUp },
+  { to: '/assistant', label: 'AI assistant', icon: Bot },
 ]
 
 const titles: Array<[string, string]> = [
@@ -26,6 +28,7 @@ const titles: Array<[string, string]> = [
   ['/candidates/import', 'Candidate import'],
   ['/candidates', 'Candidates'],
   ['/applications', 'Applications'],
+  ['/assistant', 'AI assistant'],
 ]
 
 export function AppShell() {
@@ -74,7 +77,7 @@ export function AppShell() {
         <div className="px-4 pt-7">
           <p className="px-3 text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400">Workspace</p>
           <nav className="mt-3 space-y-1">
-            {navigation.filter(({ to }) => user?.role !== 'VIEWER' || to !== '/candidates/import').map(({ to, label, icon: Icon, end }) => (
+            {navigation.filter(({ to }) => user?.role !== 'VIEWER' || (to !== '/candidates/import' && to !== '/assistant')).map(({ to, label, icon: Icon, end }) => (
               <NavLink
                 key={to}
                 to={to}

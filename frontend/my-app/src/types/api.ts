@@ -9,6 +9,16 @@ export type HiringStage =
   | 'REJECTED'
   | 'WITHDRAWN'
 
+export type ActionProposalType =
+  | 'UPDATE_APPLICATION_STAGE'
+  | 'UPDATE_CANDIDATE'
+  | 'UPDATE_JOB'
+export type ActionProposalStatus =
+  | 'PENDING_APPROVAL'
+  | 'EXECUTED'
+  | 'REJECTED'
+  | 'STALE'
+
 export interface User {
   id: string
   name: string
@@ -90,6 +100,35 @@ export interface CandidateImportSummary {
     field: string
     message: string
   }>
+}
+
+export interface ActionProposal {
+  id: string
+  action: ActionProposalType
+  targetId: string
+  currentValues: Record<string, unknown>
+  proposedValues: Record<string, unknown>
+  status: ActionProposalStatus
+  proposedById: string
+  proposedBy: { id: string; name: string }
+  createdAt: string
+  reviewedById: string | null
+  reviewedAt: string | null
+}
+
+export interface ChatResponse {
+  message: string
+  sources: Array<{
+    citationId: string
+    documentId: string
+    documentName: string
+    chunkId: string
+    pageNumber: number | null
+    similarity: number
+    text: string
+  }>
+  proposals: ActionProposal[]
+  metadata: { toolsUsed: string[] }
 }
 
 export interface AuthResponse {

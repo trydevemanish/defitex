@@ -87,9 +87,13 @@ export async function getCandidate(id: string) {
   return candidate;
 }
 
-export async function updateCandidate(id: string, input: UpdateCandidateInput) {
+export async function updateCandidateInTransaction(
+  transaction: Prisma.TransactionClient,
+  id: string,
+  input: UpdateCandidateInput,
+) {
   try {
-    return await prisma.candidate.update({
+    return await transaction.candidate.update({
       where: { id },
       data: normalizeCandidateInput(input),
     });
@@ -99,6 +103,10 @@ export async function updateCandidate(id: string, input: UpdateCandidateInput) {
     }
     throw error;
   }
+}
+
+export async function updateCandidate(id: string, input: UpdateCandidateInput) {
+  return updateCandidateInTransaction(prisma, id, input);
 }
 
 export async function deleteCandidate(id: string) {

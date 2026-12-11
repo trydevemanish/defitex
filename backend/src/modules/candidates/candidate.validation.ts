@@ -14,7 +14,7 @@ export const createCandidateSchema = z.object({
   availabilityDate: z.iso.datetime({ offset: true }).nullable().optional(),
 });
 
-export const updateCandidateSchema = createCandidateSchema.partial().refine(
+export const updateCandidateSchema = createCandidateSchema.partial().strict().refine(
   (value) => Object.keys(value).length > 0,
   { message: "At least one field must be provided" },
 );

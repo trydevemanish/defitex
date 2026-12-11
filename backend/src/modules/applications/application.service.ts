@@ -24,6 +24,13 @@ const validTransitions: Record<HiringStage, readonly HiringStage[]> = {
   [HiringStage.WITHDRAWN]: [],
 };
 
+export function canTransitionApplicationStage(
+  currentStage: HiringStage,
+  newStage: HiringStage,
+): boolean {
+  return validTransitions[currentStage].includes(newStage);
+}
+
 export async function createApplication(input: CreateApplicationInput, userId: string) {
   const [candidate, job] = await Promise.all([
     prisma.candidate.findUnique({ where: { id: input.candidateId }, select: { id: true } }),
@@ -116,47 +123,56 @@ export async function updateApplication(id: string, input: UpdateApplicationInpu
   }
 }
 
+export async function updateApplicationStageInTransaction(
+  transaction: Prisma.TransactionClient,
+  id: string,
+  input: UpdateApplicationStageInput,
+  userId: string,
+) {
+  const application = await transaction.application.findUnique({
+    where: { id },
+    select: { id: true, currentStage: true },
+  });
+  if (!application) throw new HttpError(404, "NOT_FOUND", "Application not found");
+
+  if (!canTransitionApplicationStage(application.currentStage, input.newStage)) {
+    throw new HttpError(
+      400,
+      "INVALID_STAGE_TRANSITION",
+      `Cannot move an application from ${application.currentStage} to ${input.newStage}`,
+    );
+  }
+
+  const updated = await transaction.application.updateMany({
+    where: { id, currentStage: application.currentStage },
+    data: { currentStage: input.newStage },
+  });
+  if (updated.count !== 1) {
+    throw new HttpError(409, "STAGE_CHANGED", "The application stage changed concurrently");
+  }
+
+  await transaction.applicationStageHistory.create({
+    data: {
+      applicationId: id,
+      previousStage: application.currentStage,
+      newStage: input.newStage,
+      changedById: userId,
+      note: input.note ?? null,
+    },
+  });
+
+  return transaction.application.findUniqueOrThrow({
+    where: { id },
+    include: applicationRelations,
+  });
+}
+
 export async function updateApplicationStage(
   id: string,
   input: UpdateApplicationStageInput,
   userId: string,
 ) {
-  return prisma.$transaction(async (transaction) => {
-    const application = await transaction.application.findUnique({
-      where: { id },
-      select: { id: true, currentStage: true },
-    });
-    if (!application) throw new HttpError(404, "NOT_FOUND", "Application not found");
-
-    if (!validTransitions[application.currentStage].includes(input.newStage)) {
-      throw new HttpError(
-        400,
-        "INVALID_STAGE_TRANSITION",
-        `Cannot move an application from ${application.currentStage} to ${input.newStage}`,
-      );
-    }
-
-    const updated = await transaction.application.updateMany({
-      where: { id, currentStage: application.currentStage },
-      data: { currentStage: input.newStage },
-    });
-    if (updated.count !== 1) {
-      throw new HttpError(409, "STAGE_CHANGED", "The application stage changed concurrently");
-    }
-
-    await transaction.applicationStageHistory.create({
-      data: {
-        applicationId: id,
-        previousStage: application.currentStage,
-        newStage: input.newStage,
-        changedById: userId,
-        note: input.note ?? null,
-      },
-    });
-
-    return transaction.application.findUniqueOrThrow({
-      where: { id },
-      include: applicationRelations,
-    });
-  });
+  return prisma.$transaction((transaction) =>
+    updateApplicationStageInTransaction(transaction, id, input, userId),
+  );
 }

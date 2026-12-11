@@ -23,15 +23,23 @@ export async function getJob(id: string) {
   return job;
 }
 
-export async function updateJob(id: string, input: UpdateJobInput) {
+export async function updateJobInTransaction(
+  transaction: Prisma.TransactionClient,
+  id: string,
+  input: UpdateJobInput,
+) {
   try {
-    return await prisma.job.update({ where: { id }, data: input });
+    return await transaction.job.update({ where: { id }, data: input });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") {
       throw new HttpError(404, "NOT_FOUND", "Job not found");
     }
     throw error;
   }
+}
+
+export async function updateJob(id: string, input: UpdateJobInput) {
+  return updateJobInTransaction(prisma, id, input);
 }
 
 export async function deleteJob(id: string) {

@@ -12,6 +12,7 @@ import { ApplicationsPage } from './features/applications/ApplicationsPage'
 import { CandidateDetailPage } from './features/candidates/CandidateDetailPage'
 import { CandidatesPage } from './features/candidates/CandidatesPage'
 import { CandidateImportPage } from './features/import/CandidateImportPage'
+import { AssistantPage } from './features/chat/AssistantPage'
 
 function App() {
   return (
@@ -30,6 +31,7 @@ function App() {
               <Route path="candidates/:id" element={<CandidateDetailPage />} />
               <Route path="applications" element={<ApplicationsPage />} />
               <Route path="applications/:id" element={<ApplicationDetailPage />} />
+              <Route path="assistant" element={<AssistantPage />} />
             </Route>
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />

@@ -11,7 +11,7 @@ export const createJobSchema = z.object({
   status: z.nativeEnum(JobStatus).optional(),
 });
 
-export const updateJobSchema = createJobSchema.partial().refine(
+export const updateJobSchema = createJobSchema.partial().strict().refine(
   (value) => Object.keys(value).length > 0,
   { message: "At least one field must be provided" },
 );

@@ -8,6 +8,7 @@ import { documentRouter } from "./modules/documents/document.routes.js";
 import { jobRouter } from "./modules/jobs/job.routes.js";
 import { knowledgeRouter } from "./modules/knowledge/knowledge.routes.js";
 import { chatRouter } from "./modules/chat/chat.routes.js";
+import { actionRouter } from "./modules/actions/action.routes.js";
 
 export const app = express();
 
@@ -19,6 +20,7 @@ app.use("/api/applications", applicationRouter);
 app.use("/api/documents", documentRouter);
 app.use("/api/knowledge", knowledgeRouter);
 app.use("/api/chat", chatRouter);
+app.use("/api/actions", actionRouter);
 app.use((_req, _res, next) => {
   next(new HttpError(404, "NOT_FOUND", "Route not found"));
 });

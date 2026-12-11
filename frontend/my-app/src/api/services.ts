@@ -1,9 +1,11 @@
 import { apiRequest } from './client'
 import type {
   Application,
+  ActionProposal,
   AuthResponse,
   Candidate,
   CandidateImportSummary,
+  ChatResponse,
   HiringStage,
   Job,
   JobStatus,
@@ -113,5 +115,25 @@ export const applicationsApi = {
     apiRequest<DataResponse<Application>>(`/applications/${encodeURIComponent(id)}/stage`, {
       method: 'PATCH',
       body: JSON.stringify({ newStage, note }),
+    }),
+}
+
+export const chatApi = {
+  send: (message: string) =>
+    apiRequest<DataResponse<ChatResponse>>('/chat', {
+      method: 'POST',
+      body: JSON.stringify({ message }),
+    }),
+}
+
+export const actionsApi = {
+  pending: () => apiRequest<DataResponse<ActionProposal[]>>('/actions/pending'),
+  approve: (id: string) =>
+    apiRequest<DataResponse<ActionProposal>>(`/actions/${encodeURIComponent(id)}/approve`, {
+      method: 'POST',
+    }),
+  reject: (id: string) =>
+    apiRequest<DataResponse<ActionProposal>>(`/actions/${encodeURIComponent(id)}/reject`, {
+      method: 'POST',
     }),
 }

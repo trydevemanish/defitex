@@ -1,4 +1,11 @@
-import { HiringStage, JobStatus, Prisma, UserRole } from "@prisma/client";
+import {
+  ActionProposalStatus,
+  ActionProposalType,
+  HiringStage,
+  JobStatus,
+  Prisma,
+  UserRole,
+} from "@prisma/client";
 import type { ChatCompletionTool } from "groq-sdk/resources/chat/completions";
 import { z } from "zod";
 import { HttpError } from "../../common/http-error.js";
@@ -7,6 +14,16 @@ import {
   searchKnowledge,
   type KnowledgeSearchResult,
 } from "../knowledge/knowledge.service.js";
+import {
+  proposeApplicationStageChange,
+  proposeCandidateUpdate,
+  proposeJobUpdate,
+} from "../actions/action.service.js";
+import {
+  proposeApplicationStageSchema,
+  proposeCandidateUpdateSchema,
+  proposeJobUpdateSchema,
+} from "../actions/action.validation.js";
 
 type AssistantPrincipal = {
   id: string;
@@ -16,6 +33,17 @@ type AssistantPrincipal = {
 type AssistantToolOutput = {
   result: unknown;
   sources?: KnowledgeSearchResult[];
+  proposal?: {
+    id: string;
+    action: ActionProposalType;
+    targetId: string;
+    currentValues: Prisma.JsonValue;
+    proposedValues: Prisma.JsonValue;
+    status: ActionProposalStatus;
+    proposedById: string;
+    createdAt: Date;
+    proposedBy: { id: string; name: string };
+  };
 };
 
 const limitSchema = z.number().int().min(1).max(50).default(20);
@@ -52,6 +80,9 @@ const applicationIdArgs = z.object({ id: z.string().trim().min(1).max(64) }).str
 const policySearchArgs = z.object({
   question: z.string().trim().min(1).max(2000),
 }).strict();
+const applicationStageProposalArgs = proposeApplicationStageSchema;
+const candidateUpdateProposalArgs = proposeCandidateUpdateSchema;
+const jobUpdateProposalArgs = proposeJobUpdateSchema;
 
 const listProperties = {
   search: { type: "string", description: "Optional partial name or title filter." },
@@ -148,6 +179,80 @@ export const assistantTools: ChatCompletionTool[] = [
       name: "get_application_details",
       description: "Get an application's candidate, job, current stage, and stage history by application ID.",
       parameters: { type: "object", properties: idProperties, required: ["id"], additionalProperties: false },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "propose_application_stage_change",
+      description: "Create a pending proposal to move an application to a new hiring stage. Never claim this updates the application until another authorized user approves it.",
+      parameters: {
+        type: "object",
+        properties: {
+          applicationId: { type: "string", minLength: 1, maxLength: 64 },
+          proposedStage: { type: "string", enum: Object.values(HiringStage) },
+          note: { type: "string", maxLength: 1000 },
+        },
+        required: ["applicationId", "proposedStage"],
+        additionalProperties: false,
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "propose_candidate_update",
+      description: "Create a pending proposal for a permitted candidate-field update. Never execute it or claim it changed the candidate until approval.",
+      parameters: {
+        type: "object",
+        properties: {
+          candidateId: { type: "string", minLength: 1, maxLength: 64 },
+          changes: {
+            type: "object",
+            properties: {
+              name: { type: "string", minLength: 1, maxLength: 200 },
+              email: { type: "string", format: "email" },
+              phone: { type: ["string", "null"] },
+              skills: { type: ["array", "null"], items: { type: "string" } },
+              experience: { type: ["number", "null"], minimum: 0 },
+              currentCompany: { type: ["string", "null"] },
+              noticePeriodDays: { type: ["integer", "null"], minimum: 0 },
+              availabilityDate: { type: ["string", "null"], format: "date-time" },
+            },
+            additionalProperties: false,
+            minProperties: 1,
+          },
+        },
+        required: ["candidateId", "changes"],
+        additionalProperties: false,
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "propose_job_update",
+      description: "Create a pending proposal for permitted job-field updates. Never execute it or claim it changed the job until approval.",
+      parameters: {
+        type: "object",
+        properties: {
+          jobId: { type: "string", minLength: 1, maxLength: 64 },
+          changes: {
+            type: "object",
+            properties: {
+              title: { type: "string", minLength: 1, maxLength: 200 },
+              department: { type: "string", minLength: 1, maxLength: 120 },
+              location: { type: ["string", "null"] },
+              description: { type: ["string", "null"] },
+              status: { type: "string", enum: Object.values(JobStatus) },
+            },
+            additionalProperties: false,
+            minProperties: 1,
+          },
+        },
+        required: ["jobId", "changes"],
+        additionalProperties: false,
+      },
     },
   },
   {
@@ -384,6 +489,45 @@ export async function executeAssistantTool(
       if (!parsed.success) return { result: parsed.result };
       const knowledge = await searchKnowledge(parsed.data.question);
       return { result: knowledge, sources: knowledge.results };
+    }
+
+    case "propose_application_stage_change": {
+      const parsed = parseToolArguments(rawArguments, applicationStageProposalArgs);
+      if (!parsed.success) return { result: parsed.result };
+      const proposal = await proposeApplicationStageChange(user, parsed.data);
+      return {
+        result: {
+          proposalId: proposal.id,
+          status: ActionProposalStatus.PENDING_APPROVAL,
+        },
+        proposal,
+      };
+    }
+
+    case "propose_candidate_update": {
+      const parsed = parseToolArguments(rawArguments, candidateUpdateProposalArgs);
+      if (!parsed.success) return { result: parsed.result };
+      const proposal = await proposeCandidateUpdate(user, parsed.data);
+      return {
+        result: {
+          proposalId: proposal.id,
+          status: ActionProposalStatus.PENDING_APPROVAL,
+        },
+        proposal,
+      };
+    }
+
+    case "propose_job_update": {
+      const parsed = parseToolArguments(rawArguments, jobUpdateProposalArgs);
+      if (!parsed.success) return { result: parsed.result };
+      const proposal = await proposeJobUpdate(user, parsed.data);
+      return {
+        result: {
+          proposalId: proposal.id,
+          status: ActionProposalStatus.PENDING_APPROVAL,
+        },
+        proposal,
+      };
     }
 
     default:

@@ -36,6 +36,19 @@ enum DocumentStatus {
   FAILED
 }
 
+enum ActionProposalType {
+  UPDATE_APPLICATION_STAGE
+  UPDATE_CANDIDATE
+  UPDATE_JOB
+}
+
+enum ActionProposalStatus {
+  PENDING_APPROVAL
+  EXECUTED
+  REJECTED
+  STALE
+}
+
 model User {
   id           String                 @id @default(cuid())
   name         String
@@ -47,6 +60,8 @@ model User {
   documents        Document[]
   stageChanges     ApplicationStageHistory[]
   auditLogs        AuditLog[]
+  proposedActions  ActionProposal[]          @relation("ActionProposalProposer")
+  reviewedActions  ActionProposal[]          @relation("ActionProposalReviewer")
 
   @@index([role])
 }
@@ -173,4 +188,24 @@ model AuditLog {
   @@index([entityType, entityId])
   @@index([action, createdAt])
   @@index([entityType, createdAt])
+}
+
+model ActionProposal {
+  id              String               @id @default(cuid())
+  action          ActionProposalType
+  targetId        String
+  currentValues   Json
+  proposedValues  Json
+  status          ActionProposalStatus @default(PENDING_APPROVAL)
+  proposedById    String
+  reviewedById    String?
+  createdAt       DateTime             @default(now())
+  reviewedAt      DateTime?
+
+  proposedBy User  @relation("ActionProposalProposer", fields: [proposedById], references: [id], onDelete: Restrict)
+  reviewedBy User? @relation("ActionProposalReviewer", fields: [reviewedById], references: [id], onDelete: Restrict)
+
+  @@index([status, createdAt])
+  @@index([proposedById, status, createdAt])
+  @@index([targetId, action, status])
 }
