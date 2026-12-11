@@ -127,13 +127,14 @@ model ApplicationStageHistory {
 }
 
 model Document {
-  id           String         @id @default(cuid())
-  filename     String
-  originalName String
-  mimeType     String
-  status       DocumentStatus @default(UPLOADING)
-  uploadedById String
-  createdAt    DateTime       @default(now())
+  id             String         @id @default(cuid())
+  filename       String
+  originalName   String
+  mimeType       String
+  status         DocumentStatus @default(UPLOADING)
+  uploadedById   String
+  embeddingModel String?
+  createdAt      DateTime       @default(now())
 
   uploadedBy User            @relation(fields: [uploadedById], references: [id], onDelete: Restrict)
   chunks     DocumentChunk[]

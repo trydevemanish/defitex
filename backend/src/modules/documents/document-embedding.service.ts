@@ -3,6 +3,10 @@ import { HttpError } from "../../common/http-error.js";
 
 const batchSize = 64;
 
+export function getEmbeddingModel(): string {
+  return process.env.OPENAI_EMBEDDING_MODEL || "text-embedding-3-small";
+}
+
 function createEmbeddingClient(): OpenAI {
   const apiKey = process.env.OPENAI_API_KEY;
   if (!apiKey) {
@@ -16,9 +20,11 @@ function createEmbeddingClient(): OpenAI {
   return new OpenAI({ apiKey });
 }
 
-export async function generateEmbeddings(texts: string[]): Promise<number[][]> {
+export async function generateEmbeddings(
+  texts: string[],
+  model = getEmbeddingModel(),
+): Promise<number[][]> {
   const client = createEmbeddingClient();
-  const model = process.env.OPENAI_EMBEDDING_MODEL || "text-embedding-3-small";
   const embeddings: number[][] = [];
   let dimensions: number | undefined;
 
@@ -59,7 +65,7 @@ export async function generateEmbeddings(texts: string[]): Promise<number[][]> {
     throw new HttpError(
       502,
       "EMBEDDING_FAILED",
-      "The document could not be embedded; no chunks were saved",
+      "The embedding provider could not process the input",
     );
   }
 

@@ -8,7 +8,10 @@ import { prisma } from "../../db/prisma.js";
 import type { DocumentTextChunk } from "./document-chunking.js";
 import { chunkDocumentPages } from "./document-chunking.js";
 import { extractDocumentText } from "./document-extraction.js";
-import { generateEmbeddings } from "./document-embedding.service.js";
+import {
+  generateEmbeddings,
+  getEmbeddingModel,
+} from "./document-embedding.service.js";
 
 const fileTypes = {
   ".pdf": "application/pdf",
@@ -93,6 +96,7 @@ export async function uploadDocument(file: UploadedDocument, uploadedById: strin
   const originalName = cleanOriginalName(file.originalname);
   const extension = getFileExtension(file);
   const filename = `${randomUUID()}${extension}`;
+  const embeddingModel = getEmbeddingModel();
   const storageDirectory = getStorageDirectory();
   const filePath = path.join(storageDirectory, filename);
   const document = await prisma.document.create({
@@ -102,6 +106,7 @@ export async function uploadDocument(file: UploadedDocument, uploadedById: strin
       mimeType: fileTypes[extension],
       status: DocumentStatus.UPLOADING,
       uploadedById,
+      embeddingModel,
     },
   });
   let fileStored = false;
@@ -122,7 +127,10 @@ export async function uploadDocument(file: UploadedDocument, uploadedById: strin
     }
     assertChunkCount(chunks);
 
-    const embeddings = await generateEmbeddings(chunks.map(({ content }) => content));
+    const embeddings = await generateEmbeddings(
+      chunks.map(({ content }) => content),
+      embeddingModel,
+    );
     if (embeddings.length !== chunks.length) {
       throw new HttpError(502, "EMBEDDING_FAILED", "The embedding response was incomplete");
     }

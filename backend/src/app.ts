@@ -6,6 +6,8 @@ import { authRouter } from "./modules/auth/auth.routes.js";
 import { candidateRouter } from "./modules/candidates/candidate.routes.js";
 import { documentRouter } from "./modules/documents/document.routes.js";
 import { jobRouter } from "./modules/jobs/job.routes.js";
+import { knowledgeRouter } from "./modules/knowledge/knowledge.routes.js";
+import { chatRouter } from "./modules/chat/chat.routes.js";
 
 export const app = express();
 
@@ -15,6 +17,8 @@ app.use("/api/jobs", jobRouter);
 app.use("/api/candidates", candidateRouter);
 app.use("/api/applications", applicationRouter);
 app.use("/api/documents", documentRouter);
+app.use("/api/knowledge", knowledgeRouter);
+app.use("/api/chat", chatRouter);
 app.use((_req, _res, next) => {
   next(new HttpError(404, "NOT_FOUND", "Route not found"));
 });
