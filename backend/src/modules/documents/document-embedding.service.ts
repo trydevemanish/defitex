@@ -3,6 +3,48 @@ import { HttpError } from "../../common/http-error.js";
 
 const batchSize = 64;
 
+type ProviderErrorDetails = {
+  errorName: string;
+  status?: number;
+  code?: string;
+  type?: string;
+  requestId?: string;
+};
+
+function getProviderErrorDetails(error: unknown): ProviderErrorDetails {
+  const details: ProviderErrorDetails = {
+    errorName: error instanceof Error ? error.name : "UnknownError",
+  };
+  if (typeof error !== "object" || error === null) return details;
+
+  if ("status" in error && typeof error.status === "number") details.status = error.status;
+  if ("code" in error && typeof error.code === "string") details.code = error.code;
+  if ("type" in error && typeof error.type === "string") details.type = error.type;
+  if ("requestID" in error && typeof error.requestID === "string") {
+    details.requestId = error.requestID;
+  }
+  return details;
+}
+
+function getProviderErrorMessage(status: number | undefined, errorName: string): string {
+  if (status === 401) {
+    return "The embedding provider rejected its credentials. Check OPENAI_API_KEY.";
+  }
+  if (status === 403) {
+    return "The embedding provider denied access. Check the API key permissions and account settings.";
+  }
+  if (status === 404) {
+    return "The embedding model was not found. Check OPENAI_EMBEDDING_MODEL.";
+  }
+  if (status === 429) {
+    return "The embedding provider rate limit or usage quota was reached. Check your OpenAI account.";
+  }
+  if (errorName.includes("Connection") || errorName.includes("Timeout")) {
+    return "Could not connect to the embedding provider. Check the backend network connection.";
+  }
+  return "The embedding provider could not process the input.";
+}
+
 export function getEmbeddingModel(): string {
   return process.env.OPENAI_EMBEDDING_MODEL || "text-embedding-3-small";
 }
@@ -58,14 +100,15 @@ export async function generateEmbeddings(
       }
     }
   } catch (error) {
+    const details = getProviderErrorDetails(error);
     console.error("Document embedding request failed", {
       model,
-      errorName: error instanceof Error ? error.name : "UnknownError",
+      ...details,
     });
     throw new HttpError(
       502,
       "EMBEDDING_FAILED",
-      "The embedding provider could not process the input",
+      getProviderErrorMessage(details.status, details.errorName),
     );
   }
 

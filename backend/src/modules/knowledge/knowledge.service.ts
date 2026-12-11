@@ -5,6 +5,7 @@ import {
   generateEmbeddings,
   getEmbeddingModel,
 } from "../documents/document-embedding.service.js";
+import { assertPolicyRagEnabled } from "./policy-rag.config.js";
 
 const defaultSimilarityThreshold = 0.35;
 const maximumResults = 5;
@@ -78,6 +79,7 @@ function cosineSimilarity(left: number[], right: number[]): number | null {
 }
 
 export async function searchKnowledge(question: string): Promise<KnowledgeSearchResponse> {
+  assertPolicyRagEnabled();
   const threshold = getSimilarityThreshold();
   const embeddingModel = getEmbeddingModel();
   const [queryEmbedding] = await generateEmbeddings([question], embeddingModel);

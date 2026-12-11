@@ -41,6 +41,7 @@ let previousOpenAiKey: string | undefined;
 let previousOpenAiModel: string | undefined;
 let previousGroqKey: string | undefined;
 let previousUploadDirectory: string | undefined;
+let previousPolicyDocumentsEnabled: string | undefined;
 
 async function createToken(subject: string) {
   return new SignJWT({})
@@ -105,9 +106,11 @@ beforeAll(async () => {
   previousOpenAiModel = process.env.OPENAI_EMBEDDING_MODEL;
   previousGroqKey = process.env.GROQ_API_KEY;
   previousUploadDirectory = process.env.DOCUMENT_UPLOAD_DIR;
+  previousPolicyDocumentsEnabled = process.env.POLICY_DOCUMENTS_ENABLED;
   process.env.OPENAI_API_KEY = "test-only-openai-key";
   process.env.OPENAI_EMBEDDING_MODEL = "integration-embedding-model";
   process.env.GROQ_API_KEY = "test-only-groq-key";
+  process.env.POLICY_DOCUMENTS_ENABLED = "true";
   uploadDirectory = await mkdtemp(path.join(tmpdir(), "recruitment-integration-"));
   process.env.DOCUMENT_UPLOAD_DIR = uploadDirectory;
 
@@ -197,6 +200,8 @@ afterAll(async () => {
   else process.env.GROQ_API_KEY = previousGroqKey;
   if (previousUploadDirectory === undefined) delete process.env.DOCUMENT_UPLOAD_DIR;
   else process.env.DOCUMENT_UPLOAD_DIR = previousUploadDirectory;
+  if (previousPolicyDocumentsEnabled === undefined) delete process.env.POLICY_DOCUMENTS_ENABLED;
+  else process.env.POLICY_DOCUMENTS_ENABLED = previousPolicyDocumentsEnabled;
   await prisma.$disconnect();
 });
 

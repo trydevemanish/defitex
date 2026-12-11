@@ -5,6 +5,7 @@ import path from "node:path";
 import { DocumentStatus } from "@prisma/client";
 import { HttpError } from "../../common/http-error.js";
 import { prisma } from "../../db/prisma.js";
+import { assertPolicyRagEnabled } from "../knowledge/policy-rag.config.js";
 import type { DocumentTextChunk } from "./document-chunking.js";
 import { chunkDocumentPages } from "./document-chunking.js";
 import { extractDocumentText } from "./document-extraction.js";
@@ -93,6 +94,7 @@ function assertChunkCount(chunks: DocumentTextChunk[]): void {
 }
 
 export async function uploadDocument(file: UploadedDocument, uploadedById: string) {
+  assertPolicyRagEnabled();
   const originalName = cleanOriginalName(file.originalname);
   const extension = getFileExtension(file);
   const filename = `${randomUUID()}${extension}`;

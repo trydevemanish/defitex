@@ -31,6 +31,7 @@ let candidateEmail: string;
 let candidatePhone: string;
 let previousApiKey: string | undefined;
 let previousModel: string | undefined;
+let previousPolicyDocumentsEnabled: string | undefined;
 
 async function createToken(subject: string) {
   return new SignJWT({})
@@ -88,8 +89,10 @@ function retrievedPolicy() {
 beforeAll(async () => {
   previousApiKey = process.env.GROQ_API_KEY;
   previousModel = process.env.GROQ_MODEL;
+  previousPolicyDocumentsEnabled = process.env.POLICY_DOCUMENTS_ENABLED;
   process.env.GROQ_API_KEY = "test-only-groq-key";
   process.env.GROQ_MODEL = "openai/gpt-oss-20b";
+  process.env.POLICY_DOCUMENTS_ENABLED = "true";
 
   const suffix = randomUUID();
   const recruiter = await prisma.user.create({
@@ -165,10 +168,36 @@ afterAll(async () => {
   else process.env.GROQ_API_KEY = previousApiKey;
   if (previousModel === undefined) delete process.env.GROQ_MODEL;
   else process.env.GROQ_MODEL = previousModel;
+  if (previousPolicyDocumentsEnabled === undefined) delete process.env.POLICY_DOCUMENTS_ENABLED;
+  else process.env.POLICY_DOCUMENTS_ENABLED = previousPolicyDocumentsEnabled;
   await prisma.$disconnect();
 });
 
 describe("POST /api/chat", () => {
+  it("tells the assistant policy search is disabled without calling the embedding service", async () => {
+    process.env.POLICY_DOCUMENTS_ENABLED = "false";
+    mocks.completion
+      .mockResolvedValueOnce(toolCall("search_policy_documents", {
+        question: "What does our hiring policy require?",
+      }))
+      .mockResolvedValueOnce(assistantAnswer("Company policy-document search is disabled in this deployment."));
+
+    try {
+      const response = await chat("What does our hiring policy require?");
+      expect(response.status).toBe(200);
+      expect(response.body.data.message).toContain("policy-document search is disabled");
+      expect(mocks.searchKnowledge).not.toHaveBeenCalled();
+      const toolMessage = mocks.completion.mock.calls[1][0].messages
+        .find((message: { role: string }) => message.role === "tool");
+      expect(JSON.parse(toolMessage.content)).toMatchObject({
+        available: false,
+        message: expect.stringContaining("Do not infer company policies"),
+      });
+    } finally {
+      process.env.POLICY_DOCUMENTS_ENABLED = "true";
+    }
+  });
+
   it("uses the candidate tool for candidate questions without exposing contact data", async () => {
     mocks.completion
       .mockResolvedValueOnce(toolCall("get_candidates", { search: "Assistant Candidate" }))

@@ -34,6 +34,7 @@ let viewerToken: string;
 let uploadDirectory: string;
 let previousApiKey: string | undefined;
 let previousUploadDirectory: string | undefined;
+let previousPolicyDocumentsEnabled: string | undefined;
 
 async function createToken(subject: string) {
   return new SignJWT({})
@@ -85,7 +86,9 @@ function createPdf(text: string): Buffer {
 beforeAll(async () => {
   previousApiKey = process.env.OPENAI_API_KEY;
   previousUploadDirectory = process.env.DOCUMENT_UPLOAD_DIR;
+  previousPolicyDocumentsEnabled = process.env.POLICY_DOCUMENTS_ENABLED;
   process.env.OPENAI_API_KEY = "test-only-key";
+  process.env.POLICY_DOCUMENTS_ENABLED = "true";
   uploadDirectory = await mkdtemp(path.join(tmpdir(), "recruitment-documents-"));
   process.env.DOCUMENT_UPLOAD_DIR = uploadDirectory;
 
@@ -128,10 +131,27 @@ afterAll(async () => {
   else process.env.OPENAI_API_KEY = previousApiKey;
   if (previousUploadDirectory === undefined) delete process.env.DOCUMENT_UPLOAD_DIR;
   else process.env.DOCUMENT_UPLOAD_DIR = previousUploadDirectory;
+  if (previousPolicyDocumentsEnabled === undefined) delete process.env.POLICY_DOCUMENTS_ENABLED;
+  else process.env.POLICY_DOCUMENTS_ENABLED = previousPolicyDocumentsEnabled;
   await prisma.$disconnect();
 });
 
 describe("document upload and management API", () => {
+  it("rejects uploads when policy-document search is disabled", async () => {
+    process.env.POLICY_DOCUMENTS_ENABLED = "false";
+    try {
+      const response = await attachDocument(Buffer.from("Policy content."), "policy.txt", "text/plain");
+      expect(response.status).toBe(503);
+      expect(response.body.error.code).toBe("POLICY_RAG_DISABLED");
+      expect(mocks.create).not.toHaveBeenCalled();
+      expect(await prisma.document.findFirst({
+        where: { uploadedById: recruiterId, originalName: "policy.txt" },
+      })).toBeNull();
+    } finally {
+      process.env.POLICY_DOCUMENTS_ENABLED = "true";
+    }
+  });
+
   it("extracts a PDF, stores ordered overlapping chunks and page numbers", async () => {
     const text = "Hiring policy and eligibility standards. ".repeat(80);
     const response = await attachDocument(createPdf(text), "policy.pdf", "application/pdf");
@@ -274,6 +294,24 @@ describe("document upload and management API", () => {
     expect(document.status).toBe(DocumentStatus.FAILED);
     expect(await prisma.documentChunk.count({ where: { documentId: document.id } })).toBe(0);
     expect(await readdir(uploadDirectory)).not.toContain(document.filename);
+  });
+
+  it("explains rejected embedding credentials without exposing provider response details", async () => {
+    mocks.create.mockRejectedValueOnce(
+      Object.assign(new Error("Unauthorized"), { status: 401, code: "invalid_api_key" }),
+    );
+    const response = await attachDocument(
+      Buffer.from("Policy content for embedding."),
+      "invalid-embedding-key.txt",
+      "text/plain",
+    );
+
+    expect(response.status).toBe(502);
+    expect(response.body.error).toMatchObject({
+      code: "EMBEDDING_FAILED",
+      message: "The embedding provider rejected its credentials. Check OPENAI_API_KEY.",
+    });
+    expect(response.body.error.message).not.toContain("Unauthorized");
   });
 
   it("lists and retrieves documents, then deletes the document and its chunks", async () => {

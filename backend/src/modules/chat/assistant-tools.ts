@@ -10,6 +10,7 @@ import type { ChatCompletionTool } from "groq-sdk/resources/chat/completions";
 import { z } from "zod";
 import { HttpError } from "../../common/http-error.js";
 import { prisma } from "../../db/prisma.js";
+import { isPolicyRagEnabled } from "../knowledge/policy-rag.config.js";
 import {
   searchKnowledge,
   type KnowledgeSearchResult,
@@ -487,6 +488,14 @@ export async function executeAssistantTool(
     case "search_policy_documents": {
       const parsed = parseToolArguments(rawArguments, policySearchArgs);
       if (!parsed.success) return { result: parsed.result };
+      if (!isPolicyRagEnabled()) {
+        return {
+          result: {
+            available: false,
+            message: "Policy-document search is disabled. Do not infer company policies; tell the user that policy documents are unavailable in this deployment.",
+          },
+        };
+      }
       const knowledge = await searchKnowledge(parsed.data.question);
       return { result: knowledge, sources: knowledge.results };
     }

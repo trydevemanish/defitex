@@ -22,6 +22,7 @@ let viewerToken: string;
 let previousApiKey: string | undefined;
 let previousEmbeddingModel: string | undefined;
 let previousThreshold: string | undefined;
+let previousPolicyDocumentsEnabled: string | undefined;
 
 async function createToken(subject: string) {
   return new SignJWT({})
@@ -68,8 +69,10 @@ beforeAll(async () => {
   previousApiKey = process.env.OPENAI_API_KEY;
   previousEmbeddingModel = process.env.OPENAI_EMBEDDING_MODEL;
   previousThreshold = process.env.RAG_SIMILARITY_THRESHOLD;
+  previousPolicyDocumentsEnabled = process.env.POLICY_DOCUMENTS_ENABLED;
   process.env.OPENAI_API_KEY = "test-only-key";
   process.env.OPENAI_EMBEDDING_MODEL = "text-embedding-3-small";
+  process.env.POLICY_DOCUMENTS_ENABLED = "true";
 
   const recruiter = await prisma.user.create({
     data: {
@@ -113,10 +116,24 @@ afterAll(async () => {
   else process.env.OPENAI_EMBEDDING_MODEL = previousEmbeddingModel;
   if (previousThreshold === undefined) delete process.env.RAG_SIMILARITY_THRESHOLD;
   else process.env.RAG_SIMILARITY_THRESHOLD = previousThreshold;
+  if (previousPolicyDocumentsEnabled === undefined) delete process.env.POLICY_DOCUMENTS_ENABLED;
+  else process.env.POLICY_DOCUMENTS_ENABLED = previousPolicyDocumentsEnabled;
   await prisma.$disconnect();
 });
 
 describe("POST /api/knowledge/search", () => {
+  it("does not embed policy queries when policy-document search is disabled", async () => {
+    process.env.POLICY_DOCUMENTS_ENABLED = "false";
+    try {
+      const response = await search("What does our policy require?");
+      expect(response.status).toBe(503);
+      expect(response.body.error.code).toBe("POLICY_RAG_DISABLED");
+      expect(mocks.create).not.toHaveBeenCalled();
+    } finally {
+      process.env.POLICY_DOCUMENTS_ENABLED = "true";
+    }
+  });
+
   it("retrieves relevant chunks from multiple documents with source metadata", async () => {
     await createDocument("recruitment-policy.txt", [
       {

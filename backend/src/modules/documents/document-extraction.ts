@@ -1,6 +1,13 @@
 import mammoth from "mammoth";
+import { createRequire } from "node:module";
+import path from "node:path";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { HttpError } from "../../common/http-error.js";
+
+const require = createRequire(import.meta.url);
+const pdfjsBuildDirectory = path.dirname(require.resolve("pdfjs-dist/legacy/build/pdf.mjs"));
+const standardFontDataUrl =
+  `${path.resolve(pdfjsBuildDirectory, "../../standard_fonts").replaceAll(path.sep, "/")}/`;
 
 export type ExtractedPage = {
   text: string;
@@ -26,6 +33,7 @@ function assertFileSignature(buffer: Buffer, extension: string): void {
 async function extractPdf(buffer: Buffer): Promise<ExtractedPage[]> {
   const loadingTask = getDocument({
     data: new Uint8Array(buffer),
+    standardFontDataUrl,
     useSystemFonts: true,
   });
 
